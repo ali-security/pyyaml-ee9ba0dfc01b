@@ -296,6 +296,29 @@ def test_subclass_blacklist_types(data_filename, verbose=False):
 
 test_subclass_blacklist_types.unittest = ['.subclass_blacklist']
 
+def test_sexagesimal_int_place_limit(verbose=False):
+    """ Validate base60 integer place limit behavior . """
+    from yaml.constructor import ConstructorError, SafeConstructor
+    max_places = SafeConstructor._max_base60_places
+    max_safe_b60_places = '1:%s0' % ('0:' * (max_places - 2))
+
+    assert yaml.safe_load(max_safe_b60_places) == 60**999
+
+    for loader in (yaml.SafeLoader, yaml.FullLoader):
+        for data in (max_safe_b60_places + ":1", "value: 1" + ":59" * 100000):
+            try:
+                yaml.load(data, Loader=loader)
+            except ConstructorError as exc:
+                message = str(exc)
+                if verbose:
+                    print("%s:" % exc.__class__.__name__, message[:200])
+                assert "sexagesimal int" in message, message
+                assert "exceeded maximum (%d) places" % max_places in message, message
+            else:
+                raise AssertionError("expected a ConstructorError for %s" % loader.__name__)
+
+test_sexagesimal_int_place_limit.unittest = True
+
 if __name__ == '__main__':
     import sys, test_constructor
     sys.modules['test_constructor'] = sys.modules['__main__']
